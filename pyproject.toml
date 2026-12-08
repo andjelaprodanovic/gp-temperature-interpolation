@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gpthesis"
+version = "1.0.0"
+description = "Gaussian-process regression for interpolating station air temperatures (GHCN-M v4), BSc thesis code"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Anđela Prodanović" }]
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.22",
+    "scipy>=1.8",
+    "matplotlib>=3.5",
+    "scikit-learn>=1.0",
+]
+
+[tool.setuptools]
+packages = ["gpthesis"]
