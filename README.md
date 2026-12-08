@@ -24,6 +24,67 @@ two settings:
    (QCF) data, regional hyper-parameters and a closed-form per-task amplitude rescaling that
    improves calibration.
 
+## Results
+
+All numbers below come from the scripts in this repository (GHCN-M v4 release v4.0.1.20260919)
+and are the ones reported in the thesis. Reruns give identical values because all randomness is seeded.
+
+### Study 1: synthetic sine-wave tasks (300 training, 500 test tasks, 5 points each)
+
+![Synthetic: kernels and hyper-parameter strategies](docs/img/synthetic_strategies.png)
+
+- **Per-task maximum likelihood hurts.** With the SE kernel, fitting hyper-parameters separately for
+  each task (type-II ML on its 5 points) raises the test MSE from **0.240 to 0.392** and the NLL from
+  0.38 to 10.26. With five points the marginal likelihood is nearly flat, so its maximum is close to
+  arbitrary: in 58 % of tasks the noise level ends on its lower bound and the GP interpolates the noise.
+- **One shared setting fitted across tasks fixes it.** Pooled marginal likelihood over the 300
+  training tasks gives ℓ = 1.12, σ_f = 0.85, σ_n = 0.106 (true rms noise 0.118).
+- **Kernel ranking (pooled ML).** SE 0.240 ≈ RQ 0.242 < Matérn 5/2 0.271 < Matérn 3/2 0.290 <
+  Matérn 1/2 0.355. The smooth target favours the smoothest kernel. Kernels with the right structure
+  do much better: periodic 0.055 (estimated period 6.26 ≈ 2π) and cosine 0.021, against a noise floor
+  of 0.014. The ranking is the same under NLL and stable across 5 random seeds.
+
+### Study 2: GHCN-Monthly v4 station temperatures (1,000 test tasks)
+
+Each task is one region and one calendar month: 10 context stations predict 20 test stations within
+500 km. Training tasks are from 1991–2005 (600), test tasks from 2006–2020 (1,000).
+
+![GHCN: model comparison](docs/img/ghcn_models.png)
+
+| Model | MSE (°C²) | NLL (nats) |
+|---|---|---|
+| Constant (context mean) | 6.278 ± 0.248 | 2.234 ± 0.028 |
+| IDW | 4.290 ± 0.178 | – |
+| OLS (elevation) | 4.898 ± 0.481 | 1.980 ± 0.030 |
+| OLS (east, north, elevation) | 2.601 ± 0.160 | 1.767 ± 0.034 |
+| Linear (Bayesian regression) | 1.976 ± 0.085 | 1.678 ± 0.018 |
+| SE, no elevation | 4.215 ± 0.180 | 2.120 ± 0.020 |
+| SE + elevation | 1.916 ± 0.079 | 1.643 ± 0.016 |
+| Matérn 1/2 + elevation | 1.960 ± 0.082 | 1.644 ± 0.016 |
+| **Matérn 3/2 + elevation** | **1.888 ± 0.078** | 1.636 ± 0.016 |
+| Matérn 5/2 + elevation | 1.901 ± 0.078 | 1.640 ± 0.016 |
+| RQ + elevation | 1.900 ± 0.078 | 1.639 ± 0.016 |
+| SE-ARD + elevation | 2.028 ± 0.087 | **1.619 ± 0.017** |
+
+- **Every GP beats every baseline.** Matérn 3/2 with elevation reaches an MSE of **1.89 °C²**,
+  3.3× lower than the context mean (6.28).
+- **Elevation matters far more than the kernel.** Without it the MSE is 4.22 (2.2× worse). The
+  kernels with elevation are all within 4 % of each other, with Matérn 3/2 better than SE on 64 % of
+  tasks. The fitted vertical gradient is about 5.4 °C/km (standard atmospheric lapse rate: 6.5).
+- **Per-task fits are unreliable here too.** Fitting each task on its 10 stations raises the GP MSE
+  from 1.9 to 2.4–2.8 and the NLL from 1.64 to 3.1–6.4.
+
+![GHCN: calibration and task-adaptive amplitude](docs/img/ghcn_calibration.png)
+
+- **Calibration.** With shared hyper-parameters the central intervals are too wide (std of the
+  standardised error 0.91), yet the tails are heavier than Gaussian (|z| > 3 for 1.1 % of
+  predictions instead of 0.27 %). Rescaling the kernel per task, k → ŝ²k with ŝ² in closed form,
+  lowers the NLL from 1.636 to 1.532 (−0.10 nats, ten times the spread between kernels) and leaves the
+  MSE unchanged.
+- **Where errors are largest.** In winter (January 3.4 °C² vs. September 1.0), in Asia, far from the
+  nearest context station and at high-elevation stations. The GP MSE falls from about 4.7 °C² with
+  3 context stations to 1.0 with 40. Three further independent test sets give the same conclusions.
+
 ## Repository layout
 
 ```
